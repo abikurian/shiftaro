@@ -6,10 +6,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .database import engine
+from .routers.admin import router as admin_router
 from .routers.auth import router as auth_router
 
 app = FastAPI(title="Shiftaro API")
 app.include_router(auth_router)
+app.include_router(admin_router)
 
 
 @app.exception_handler(RequestValidationError)
