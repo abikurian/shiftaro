@@ -1,0 +1,89 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.core.security import (
+    InvalidTokenError,
+    create_access_token,
+    decode_access_token,
+)
+from app.database import get_db
+from app.models.user import User
+from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.services.auth_service import (
+    EmailAlreadyExistsError,
+    InvalidCredentialsError,
+    authenticate_user,
+    get_active_user_by_id,
+    register_user,
+)
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def _unauthorized(detail: str = "Could not validate credentials.") -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=detail,
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _unauthorized("Not authenticated.")
+
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except InvalidTokenError as exc:
+        raise _unauthorized() from exc
+
+    user_id = UUID(str(payload["sub"]))
+    user = get_active_user_by_id(db, user_id)
+    if user is None:
+        raise _unauthorized()
+
+    return user
+
+
+@router.post(
+    "/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserResponse:
+    try:
+        user = register_user(db, payload)
+    except EmailAlreadyExistsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists.",
+        ) from exc
+
+    return UserResponse.model_validate(user)
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    try:
+        user = authenticate_user(db, payload)
+    except InvalidCredentialsError as exc:
+        raise _unauthorized("Invalid email or password.") from exc
+
+    access_token, expires_in = create_access_token(user_id=user.id, role=user.role)
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        expires_in=expires_in,
+    )
+
+
+@router.get("/me", response_model=UserResponse)
+def read_current_user(current_user: User = Depends(get_current_user)) -> UserResponse:
+    return UserResponse.model_validate(current_user)

@@ -66,3 +66,20 @@ Technical Decisions:
 Next Steps:
 - Configure DBeaver for visual database management.
 - Initialize the FastAPI backend.
+
+Logbook Entry #9
+Date: 25/12/2026
+
+Phase: Database Migration Infrastructure
+
+Activities Completed:
+- Installed and configured Alembic.
+- Implemented SQLAlchemy declarative base and session management.
+- Configured database dependency handling.
+- Verified Alembic and existing backend health endpoints.
+Technical Decisions:
+- Selected version-controlled database migrations.
+- Created .env.example for safe configuration documentation.
+Next Steps:
+- Define the initial user account model.
+- Generate and review the first database migration.

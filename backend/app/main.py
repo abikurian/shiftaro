@@ -1,10 +1,39 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from .database import engine
+from .routers.auth import router as auth_router
 
 app = FastAPI(title="Shiftaro API")
+app.include_router(auth_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    sensitive_keys = {"password", "authorization", "token", "access_token"}
+    sanitized_errors = []
+    for error in exc.errors():
+        cleaned = dict(error)
+        loc = cleaned.get("loc", ())
+        input_val = cleaned.get("input")
+        if (
+            cleaned.get("type") == "json_invalid"
+            or any(part in sensitive_keys for part in loc)
+            or (isinstance(input_val, dict) and sensitive_keys.intersection(input_val))
+        ):
+            cleaned["input"] = "[redacted]"
+        sanitized_errors.append(cleaned)
+
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": jsonable_encoder(sanitized_errors)},
+    )
 
 
 @app.get("/")
