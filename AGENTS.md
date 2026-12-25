@@ -15,6 +15,7 @@ and hospitality industry.
 - Migrations: Alembic
 - Search: Elasticsearch
 - AI: Sentence Transformers, scikit-learn
+- Auth (Planned Migration): Firebase Authentication (retaining PostgreSQL, SQLAlchemy, Alembic, FastAPI, and database-based role authorization)
 - Infrastructure: Docker Compose
 
 ## Project Structure
@@ -54,8 +55,9 @@ and hospitality industry.
 
 ## Next Milestone
 
-Design the user account schema and implement
-authentication incrementally.
+Migrate authentication incrementally to Firebase Authentication
+(starting with Firebase Admin SDK integration) while retaining
+PostgreSQL for user accounts and database-based RBAC.
 ## Frontend Design Instructions
 
 Before designing, implementing, or modifying any web
