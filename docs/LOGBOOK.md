@@ -47,3 +47,22 @@ Activities Completed:
 Technical Decisions: Selected a centralized GitHub repository to manage source code and maintain development history.
 
 Next Steps: Configure Docker and initialize PostgreSQL and Elasticsearch.
+
+Logbook Entry #6
+Date: 25/12/2026
+
+Phase: Database Infrastructure Setup
+
+Activities Completed:
+- Created the Docker Compose configuration.
+- Configured PostgreSQL 17 and persistent database storage.
+- Created the Shiftaro database.
+- Configured database credentials using environment variables.
+- Successfully verified database connectivity using an SQL query.
+Technical Decisions:
+- Selected PostgreSQL as the primary relational database.
+- Used Docker volumes for persistent storage.
+- Excluded confidential credentials from Git version control.
+Next Steps:
+- Configure DBeaver for visual database management.
+- Initialize the FastAPI backend.

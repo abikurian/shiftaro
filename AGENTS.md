@@ -1,0 +1,79 @@
+# Shiftaro — Development Instructions
+
+## Project
+
+Shiftaro is a final-year B.Tech CSE project for local
+workforce recruitment and management in the event
+and hospitality industry.
+
+## Technology Stack
+
+- Web: React, TypeScript, Vite, Tailwind CSS
+- Mobile: React Native, Expo, TypeScript
+- Backend: Python 3.11, FastAPI
+- Database: PostgreSQL 17, SQLAlchemy, Psycopg
+- Migrations: Alembic
+- Search: Elasticsearch
+- AI: Sentence Transformers, scikit-learn
+- Infrastructure: Docker Compose
+
+## Project Structure
+
+- web/ — Web application
+- mobile/ — Mobile application
+- backend/ — Backend APIs and business logic
+- infrastructure/ — Infrastructure configurations
+- research/ — AI experiments and datasets
+- docs/ — Project documentation and logbook
+
+## Development Rules
+
+1. Implement only the explicitly requested feature.
+2. Do not change the approved technology stack.
+3. Keep code simple, modular and understandable.
+4. Explain important implementation decisions.
+5. Do not expose passwords, API keys or secrets.
+6. Do not read or print confidential .env values.
+7. Use environment variables for configuration.
+8. Use database migrations for schema changes.
+9. Do not delete existing data without approval.
+10. Do not introduce unnecessary dependencies.
+11. Validate and test implemented features.
+12. Do not commit or push without instructions.
+13. Document significant architectural decisions.
+14. Keep web and mobile business logic centralized
+    in the backend.
+
+## Current Development Status
+
+- Git and GitHub configured.
+- Docker and PostgreSQL configured.
+- DBeaver connected.
+- FastAPI initialized.
+- Backend-database connection verified.
+
+## Next Milestone
+
+Design the user account schema and implement
+authentication incrementally.
+## Frontend Design Instructions
+
+Before designing, implementing, or modifying any web
+or mobile user interface, read and follow the rules.md
+file in the project root.
+
+These design rules are mandatory for all frontend work.
+
+- Build original, professional, purpose-driven interfaces.
+- Avoid generic AI-generated design patterns.
+- Maintain consistent branding across web and mobile.
+- Use genuine application data instead of invented statistics.
+- Include loading, error, empty and success states.
+- Prioritize accessibility and responsive design.
+- Adapt web-specific rules appropriately for React Native.
+- Visually inspect and test completed interfaces.
+- Report which design checks were performed.
+- Do not claim visual verification if it was not performed.
+
+For backend-only tasks, prioritize the software engineering
+instructions in AGENTS.md.
