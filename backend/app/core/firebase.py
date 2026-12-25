@@ -25,22 +25,24 @@ def get_firebase_app() -> firebase_admin.App:
     the environment) and FIREBASE_PROJECT_ID so credentials are loaded solely
     by the Firebase Admin SDK at runtime.
     """
-    if firebase_admin._apps:
+    try:
         return firebase_admin.get_app()
+    except ValueError:
+        pass
 
     with _init_lock:
-        if firebase_admin._apps:
+        try:
             return firebase_admin.get_app()
+        except ValueError:
+            project_id = os.getenv("FIREBASE_PROJECT_ID")
+            if not project_id:
+                raise RuntimeError("FIREBASE_PROJECT_ID environment variable is not set")
 
-        project_id = os.getenv("FIREBASE_PROJECT_ID")
-        if not project_id:
-            raise RuntimeError("FIREBASE_PROJECT_ID environment variable is not set")
-
-        cred = credentials.ApplicationDefault()
-        return firebase_admin.initialize_app(
-            cred,
-            options={"projectId": project_id},
-        )
+            cred = credentials.ApplicationDefault()
+            return firebase_admin.initialize_app(
+                cred,
+                options={"projectId": project_id},
+            )
 
 
 def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
