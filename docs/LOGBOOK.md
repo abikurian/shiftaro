@@ -1,0 +1,49 @@
+Date: 25/12/2026
+
+Phase: Requirement Analysis and Project Initialization
+
+Activities Completed:
+- Identified target users and employment categories.
+- Defined worker, employer and administrator roles.
+- Planned separate web and mobile applications with a shared backend.
+- Discussed student verification and beginner-friendly recruitment.
+Technical Decisions:
+- Selected email-based account verification.
+- Selected local PostgreSQL for initial development.
+- Planned a centralized project repository with separate application folders.
+Next Steps:
+- Initialize the project workspace.
+- Verify installed development tools.
+- Configure Git and prepare the development environment.
+
+Date: 25/12/2026
+
+Phase: Project Initialization and Version Control
+
+Activities Completed:
+- Selected Shiftaro as the application name.
+- Created the project workspace.
+- Verified Git, Node.js, npm and Python installations.
+- Initialized the Git repository with the main branch.
+Technical Decisions:
+- Selected Git for source code version control.
+- Adopted a centralized repository for web, mobile and backend development.
+Next Steps:
+- Prepare initial project documentation.
+- Create the first Git commit.
+- Connect the local project to GitHub.
+
+
+Logbook Entry #4
+Date: 25/12/2026
+
+Phase: Version Control and Repository Setup
+
+Activities Completed:
+- Created README and Git configuration files.
+- Established the digital project logbook.
+- Created the initial Git commit.
+- Connected and uploaded the project to GitHub.
+Technical Decisions: Selected a centralized GitHub repository to manage source code and maintain development history.
+
+Next Steps: Configure Docker and initialize PostgreSQL and Elasticsearch.
