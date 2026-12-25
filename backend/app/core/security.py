@@ -1,4 +1,6 @@
+import hashlib
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
@@ -9,6 +11,8 @@ from pwdlib.hashers.argon2 import Argon2Hasher
 
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15"))
+REFRESH_TOKEN_EXPIRE_DAYS = 7
+REFRESH_TOKEN_BYTES = 32
 
 password_hash = PasswordHash((Argon2Hasher(),))
 
@@ -76,3 +80,13 @@ def decode_access_token(token: str) -> dict[str, Any]:
         raise InvalidTokenError("Invalid token subject") from exc
 
     return payload
+
+
+def generate_refresh_token() -> str:
+    """Generate an opaque, cryptographically random URL-safe refresh token."""
+    return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Return the SHA-256 hex digest (64 chars) for storing a refresh token."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()

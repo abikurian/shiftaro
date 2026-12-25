@@ -47,15 +47,36 @@ class LoginRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password_present(cls, value: SecretStr) -> SecretStr:
-        if not value.get_secret_value():
+        length = len(value.get_secret_value())
+        if length == 0:
             raise ValueError("Password is required")
+        if length > 128:
+            raise ValueError("Password must be at most 128 characters long")
+        return value
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: SecretStr
+
+    @field_validator("refresh_token")
+    @classmethod
+    def validate_refresh_token_length(cls, value: SecretStr) -> SecretStr:
+        token = value.get_secret_value()
+        if len(token) == 0 or len(token) > 256:
+            raise ValueError("Invalid refresh token length")
         return value
 
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
     expires_in: int
+    refresh_expires_in: int
+
+
+class LogoutResponse(BaseModel):
+    detail: str = "Logged out."
 
 
 class UserResponse(BaseModel):

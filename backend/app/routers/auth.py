@@ -11,13 +11,24 @@ from app.core.security import (
 )
 from app.database import get_db
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.schemas.auth import (
+    LoginRequest,
+    LogoutResponse,
+    RefreshTokenRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
 from app.services.auth_service import (
     EmailAlreadyExistsError,
     InvalidCredentialsError,
+    InvalidRefreshTokenError,
     authenticate_user,
+    create_refresh_session,
     get_active_user_by_id,
     register_user,
+    revoke_refresh_session,
+    rotate_refresh_session,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -77,11 +88,39 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         raise _unauthorized("Invalid email or password.") from exc
 
     access_token, expires_in = create_access_token(user_id=user.id, role=user.role)
+    refresh_token, refresh_expires_in = create_refresh_session(db, user.id)
     return TokenResponse(
         access_token=access_token,
+        refresh_token=refresh_token,
         token_type="bearer",
         expires_in=expires_in,
+        refresh_expires_in=refresh_expires_in,
     )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    try:
+        user, new_refresh_token, refresh_expires_in = rotate_refresh_session(
+            db, payload.refresh_token.get_secret_value()
+        )
+    except InvalidRefreshTokenError as exc:
+        raise _unauthorized("Invalid or expired refresh token.") from exc
+
+    access_token, expires_in = create_access_token(user_id=user.id, role=user.role)
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=new_refresh_token,
+        token_type="bearer",
+        expires_in=expires_in,
+        refresh_expires_in=refresh_expires_in,
+    )
+
+
+@router.post("/logout", response_model=LogoutResponse)
+def logout(payload: RefreshTokenRequest, db: Session = Depends(get_db)) -> LogoutResponse:
+    revoke_refresh_session(db, payload.refresh_token.get_secret_value())
+    return LogoutResponse(detail="Logged out.")
 
 
 @router.get("/me", response_model=UserResponse)

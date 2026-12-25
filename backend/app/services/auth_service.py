@@ -1,10 +1,18 @@
-from uuid import UUID
+from datetime import datetime, timedelta, timezone
+from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password, verify_password
+from app.core.security import (
+    REFRESH_TOKEN_EXPIRE_DAYS,
+    generate_refresh_token,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
+from app.models.refresh_session import RefreshSession
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest
 
@@ -18,6 +26,10 @@ class EmailAlreadyExistsError(Exception):
 
 class InvalidCredentialsError(Exception):
     """Raised when login credentials are invalid or the account is inactive."""
+
+
+class InvalidRefreshTokenError(Exception):
+    """Raised when a refresh token is invalid, expired, revoked, or reused."""
 
 
 def _is_unique_email_violation(exc: IntegrityError) -> bool:
@@ -76,3 +88,125 @@ def get_active_user_by_id(db: Session, user_id: UUID) -> User | None:
     if user is None or not user.is_active:
         return None
     return user
+
+
+def _revoke_session_family(db: Session, family_id: UUID, now: datetime) -> None:
+    """Revoke all active refresh sessions belonging to the given family."""
+    db.execute(
+        update(RefreshSession)
+        .where(
+            RefreshSession.family_id == family_id,
+            RefreshSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+
+
+def create_refresh_session(db: Session, user_id: UUID) -> tuple[str, int]:
+    """Create a new 7-day refresh session family and return (raw_token, expires_in_seconds)."""
+    raw_token = generate_refresh_token()
+    token_hash = hash_refresh_token(raw_token)
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+
+    session = RefreshSession(
+        user_id=user_id,
+        family_id=uuid4(),
+        token_hash=token_hash,
+        created_at=now,
+        expires_at=expires_at,
+        revoked_at=None,
+    )
+    db.add(session)
+    db.commit()
+    return raw_token, int((expires_at - now).total_seconds())
+
+
+def rotate_refresh_session(db: Session, raw_token: str) -> tuple[User, str, int]:
+    """
+    Transactionally validate and rotate a refresh token.
+
+    Acquires a row lock on the parent User row first so concurrent refresh and
+    logout calls for the same user are strictly serialized without deadlocks.
+    If a revoked token is presented (replay/reuse), revokes the entire session
+    family and commits that revocation before raising InvalidRefreshTokenError.
+    """
+    token_hash = hash_refresh_token(raw_token)
+    user_id = db.scalar(
+        select(RefreshSession.user_id).where(RefreshSession.token_hash == token_hash)
+    )
+    if user_id is None:
+        raise InvalidRefreshTokenError("Invalid refresh token")
+
+    # Serialize refresh/logout operations for this user via parent row lock.
+    user = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    session = db.scalar(
+        select(RefreshSession)
+        .where(RefreshSession.token_hash == token_hash)
+        .with_for_update()
+    )
+    if session is None:
+        db.rollback()
+        raise InvalidRefreshTokenError("Invalid refresh token")
+
+    now = datetime.now(timezone.utc)
+
+    if user is None or not user.is_active:
+        _revoke_session_family(db, session.family_id, now)
+        db.commit()
+        raise InvalidRefreshTokenError("Inactive user account")
+
+    if session.revoked_at is not None:
+        # Replay / reuse detected: revoke entire family and commit immediately.
+        _revoke_session_family(db, session.family_id, now)
+        db.commit()
+        raise InvalidRefreshTokenError("Refresh token reuse detected")
+
+    if session.expires_at <= now:
+        session.revoked_at = now
+        db.commit()
+        raise InvalidRefreshTokenError("Refresh token expired")
+
+    # Rotate token while preserving the original absolute expires_at.
+    session.revoked_at = now
+    new_raw_token = generate_refresh_token()
+    new_session = RefreshSession(
+        user_id=user.id,
+        family_id=session.family_id,
+        token_hash=hash_refresh_token(new_raw_token),
+        created_at=now,
+        expires_at=session.expires_at,
+        revoked_at=None,
+    )
+    db.add(new_session)
+    db.commit()
+
+    remaining_seconds = max(0, int((session.expires_at - now).total_seconds()))
+    return user, new_raw_token, remaining_seconds
+
+
+def revoke_refresh_session(db: Session, raw_token: str) -> None:
+    """
+    Idempotently revoke the entire session family associated with raw_token.
+
+    Locks the parent User row first to serialize cleanly with concurrent refresh.
+    """
+    token_hash = hash_refresh_token(raw_token)
+    user_id = db.scalar(
+        select(RefreshSession.user_id).where(RefreshSession.token_hash == token_hash)
+    )
+    if user_id is None:
+        return
+
+    db.scalar(select(User).where(User.id == user_id).with_for_update())
+    session = db.scalar(
+        select(RefreshSession)
+        .where(RefreshSession.token_hash == token_hash)
+        .with_for_update()
+    )
+    if session is None:
+        db.rollback()
+        return
+
+    _revoke_session_family(db, session.family_id, datetime.now(timezone.utc))
+    db.commit()

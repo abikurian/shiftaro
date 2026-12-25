@@ -16,7 +16,13 @@ app.include_router(auth_router)
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    sensitive_keys = {"password", "authorization", "token", "access_token"}
+    sensitive_keys = {
+        "password",
+        "authorization",
+        "token",
+        "access_token",
+        "refresh_token",
+    }
     sanitized_errors = []
     for error in exc.errors():
         cleaned = dict(error)
