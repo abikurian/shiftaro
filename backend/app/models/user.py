@@ -2,7 +2,16 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID, uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, String, Uuid, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from app.database import Base
@@ -17,6 +26,7 @@ class UserRole(str, Enum):
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
+        UniqueConstraint("firebase_uid", name="uq_users_firebase_uid"),
         CheckConstraint(
             "email = lower(email)",
             name="ck_users_email_lowercase",
@@ -32,14 +42,18 @@ class User(Base):
         primary_key=True,
         default=uuid4,
     )
+    firebase_uid: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+    )
     email: Mapped[str] = mapped_column(
         String(255),
         unique=True,
         nullable=False,
     )
-    hashed_password: Mapped[str] = mapped_column(
+    hashed_password: Mapped[str | None] = mapped_column(
         String(255),
-        nullable=False,
+        nullable=True,
     )
     role: Mapped[str] = mapped_column(
         String(20),

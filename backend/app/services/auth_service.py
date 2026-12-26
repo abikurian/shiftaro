@@ -14,7 +14,7 @@ from app.core.security import (
 )
 from app.models.refresh_session import RefreshSession
 from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest
+from app.schemas.auth import LoginRequest, PublicUserRole, RegisterRequest
 
 # Precomputed once at import time so unknown-email logins still pay Argon2id cost.
 _DUMMY_PASSWORD_HASH = hash_password("shiftaro-dummy-timing-check-password")
@@ -30,6 +30,10 @@ class InvalidCredentialsError(Exception):
 
 class InvalidRefreshTokenError(Exception):
     """Raised when a refresh token is invalid, expired, revoked, or reused."""
+
+
+class AccountInactiveError(Exception):
+    """Raised when an existing user account is deactivated."""
 
 
 def _is_unique_email_violation(exc: IntegrityError) -> bool:
@@ -69,7 +73,7 @@ def authenticate_user(db: Session, payload: LoginRequest) -> User:
     user = db.scalar(select(User).where(User.email == normalized_email))
 
     plain_password = payload.password.get_secret_value()
-    if user is None:
+    if user is None or user.hashed_password is None:
         verify_password(plain_password, _DUMMY_PASSWORD_HASH)
         raise InvalidCredentialsError("Invalid email or password")
 
@@ -210,3 +214,62 @@ def revoke_refresh_session(db: Session, raw_token: str) -> None:
 
     _revoke_session_family(db, session.family_id, datetime.now(timezone.utc))
     db.commit()
+
+
+def get_user_by_firebase_uid(db: Session, firebase_uid: str) -> User | None:
+    """Fetch a user from PostgreSQL by their linked Firebase UID."""
+    return db.scalar(select(User).where(User.firebase_uid == firebase_uid))
+
+
+def onboard_firebase_user(
+    db: Session,
+    firebase_uid: str,
+    email: str,
+    role: PublicUserRole,
+) -> tuple[User, bool]:
+    """
+    Create a PostgreSQL user for a verified Firebase identity.
+
+    Returns (user, created). Repeated onboarding with the same firebase_uid
+    returns the existing user with created=False without changing its role.
+    Never links accounts automatically by email.
+    """
+    normalized_email = email.strip().lower()
+
+    existing_by_uid = get_user_by_firebase_uid(db, firebase_uid)
+    if existing_by_uid is not None:
+        if not existing_by_uid.is_active:
+            raise AccountInactiveError("Account is inactive")
+        return existing_by_uid, False
+
+    existing_by_email = db.scalar(select(User).where(User.email == normalized_email))
+    if existing_by_email is not None:
+        raise EmailAlreadyExistsError("Email is already registered")
+
+    user = User(
+        firebase_uid=firebase_uid,
+        email=normalized_email,
+        hashed_password=None,
+        role=role.value,
+        is_active=True,
+        email_verified_at=datetime.now(timezone.utc),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        concurrent_uid_user = get_user_by_firebase_uid(db, firebase_uid)
+        if concurrent_uid_user is not None:
+            if not concurrent_uid_user.is_active:
+                raise AccountInactiveError("Account is inactive") from exc
+            return concurrent_uid_user, False
+        concurrent_email_user = db.scalar(
+            select(User).where(User.email == normalized_email)
+        )
+        if concurrent_email_user is not None:
+            raise EmailAlreadyExistsError("Email is already registered") from exc
+        raise
+
+    db.refresh(user)
+    return user, True

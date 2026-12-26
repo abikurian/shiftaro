@@ -6,6 +6,8 @@
 service-account*.json
 *-service-account.json
 secrets/
+.firebase-emulator-data/
+firebase-debug.log*
 
 # Python
 __pycache__/

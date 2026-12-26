@@ -79,6 +79,12 @@ class LogoutResponse(BaseModel):
     detail: str = "Logged out."
 
 
+class FirebaseOnboardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: PublicUserRole
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
