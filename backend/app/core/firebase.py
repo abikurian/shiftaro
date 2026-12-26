@@ -5,7 +5,7 @@ from typing import Any
 
 import firebase_admin
 from dotenv import load_dotenv
-from firebase_admin import auth, credentials
+from firebase_admin import auth, credentials, exceptions
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT_DIR / ".env")
@@ -15,6 +15,10 @@ _init_lock = threading.Lock()
 
 class InvalidFirebaseTokenError(Exception):
     """Raised when a Firebase ID token is invalid, expired, revoked, or missing."""
+
+
+class FirebaseServiceUnavailableError(Exception):
+    """Raised when Firebase Authentication cannot be reached to verify tokens."""
 
 
 def get_firebase_app() -> firebase_admin.App:
@@ -69,3 +73,7 @@ def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
         ValueError,
     ) as exc:
         raise InvalidFirebaseTokenError("Invalid or revoked Firebase ID token") from exc
+    except (auth.CertificateFetchError, exceptions.FirebaseError) as exc:
+        raise FirebaseServiceUnavailableError(
+            "Firebase authentication service is temporarily unavailable"
+        ) from exc
