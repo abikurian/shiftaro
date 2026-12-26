@@ -51,10 +51,6 @@ class User(Base):
         unique=True,
         nullable=False,
     )
-    hashed_password: Mapped[str | None] = mapped_column(
-        String(255),
-        nullable=True,
-    )
     role: Mapped[str] = mapped_column(
         String(20),
         nullable=False,

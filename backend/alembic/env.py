@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from app.database import Base, DATABASE_URL
-from app.models import RefreshSession, User  # noqa: F401 - register models with Base.metadata
+from app.models import User  # noqa: F401 - register models with Base.metadata
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

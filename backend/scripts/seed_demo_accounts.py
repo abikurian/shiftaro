@@ -121,7 +121,6 @@ def _ensure_db_user(db, account: dict[str, str]) -> None:
     user = User(
         firebase_uid=account["uid"],
         email=account["email"],
-        hashed_password=None,
         role=account["role"],
         is_active=True,
         email_verified_at=now,

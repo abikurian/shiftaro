@@ -3,6 +3,7 @@ import os
 import threading
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import firebase_admin
 from dotenv import load_dotenv
@@ -14,6 +15,41 @@ load_dotenv(ROOT_DIR / ".env")
 logger = logging.getLogger(__name__)
 _init_lock = threading.Lock()
 FIREBASE_CLOCK_SKEW_SECONDS = 10
+DEMO_PROJECT_ID = "demo-shiftaro"
+DEMO_DATABASE_NAME = "shiftaro_demo"
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def validate_firebase_environment() -> None:
+    """
+    Enforce strict safety boundaries for Firebase Emulator demo mode.
+
+    When FIREBASE_AUTH_EMULATOR_HOST is set, require:
+      - a loopback host (127.0.0.1, localhost, or ::1)
+      - FIREBASE_PROJECT_ID=demo-shiftaro
+      - POSTGRES_DB=shiftaro_demo
+    """
+    emulator_host = (os.getenv("FIREBASE_AUTH_EMULATOR_HOST") or "").strip()
+    if not emulator_host:
+        return
+
+    parsed = urlparse(f"http://{emulator_host}")
+    if parsed.hostname not in LOOPBACK_HOSTS:
+        raise RuntimeError(
+            "FIREBASE_AUTH_EMULATOR_HOST must point to a loopback address."
+        )
+
+    project_id = (os.getenv("FIREBASE_PROJECT_ID") or "").strip()
+    if project_id != DEMO_PROJECT_ID:
+        raise RuntimeError(
+            f"FIREBASE_AUTH_EMULATOR_HOST requires FIREBASE_PROJECT_ID={DEMO_PROJECT_ID}."
+        )
+
+    db_name = (os.getenv("POSTGRES_DB") or "").strip()
+    if db_name != DEMO_DATABASE_NAME:
+        raise RuntimeError(
+            f"FIREBASE_AUTH_EMULATOR_HOST requires POSTGRES_DB={DEMO_DATABASE_NAME}."
+        )
 
 
 class InvalidFirebaseTokenError(Exception):
@@ -41,16 +77,13 @@ def get_firebase_app() -> firebase_admin.App:
         try:
             return firebase_admin.get_app()
         except ValueError:
+            validate_firebase_environment()
             project_id = os.getenv("FIREBASE_PROJECT_ID")
             if not project_id:
                 raise RuntimeError("FIREBASE_PROJECT_ID environment variable is not set")
 
             emulator_host = os.getenv("FIREBASE_AUTH_EMULATOR_HOST")
             if emulator_host:
-                if project_id != "demo-shiftaro":
-                    raise RuntimeError(
-                        "FIREBASE_AUTH_EMULATOR_HOST is only allowed with demo-shiftaro."
-                    )
                 # Local emulator mode: never load real service account credentials.
                 return firebase_admin.initialize_app(options={"projectId": project_id})
 

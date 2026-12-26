@@ -2,12 +2,16 @@ from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.firebase import (
     FirebaseServiceUnavailableError,
     InvalidFirebaseTokenError,
     verify_firebase_id_token,
 )
+from app.database import get_db
+from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -68,3 +72,26 @@ def get_verified_firebase_identity(
         email=email.strip().lower(),
         email_verified=True,
     )
+
+
+def get_current_firebase_user(
+    identity: VerifiedFirebaseIdentity = Depends(get_verified_firebase_identity),
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Resolve a verified Firebase identity to an active PostgreSQL User by UID.
+
+    Never relies on JWT role claims or automatic email linking.
+    """
+    user = db.scalar(select(User).where(User.firebase_uid == identity.uid))
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is not onboarded.",
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is inactive.",
+        )
+    return user

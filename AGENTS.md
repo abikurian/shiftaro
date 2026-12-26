@@ -15,7 +15,7 @@ and hospitality industry.
 - Migrations: Alembic
 - Search: Elasticsearch
 - AI: Sentence Transformers, scikit-learn
-- Auth (Planned Migration): Firebase Authentication (retaining PostgreSQL, SQLAlchemy, Alembic, FastAPI, and database-based role authorization)
+- Auth: Firebase Authentication (retaining PostgreSQL, SQLAlchemy, Alembic, FastAPI, and database-based role authorization)
 - Local Demo Mode: Firebase Auth Emulator (`demo-shiftaro`, localhost only) + separate PostgreSQL database `shiftaro_demo`
 - Infrastructure: Docker Compose
 
@@ -51,14 +51,16 @@ and hospitality industry.
 - Git and GitHub configured.
 - Docker and PostgreSQL configured.
 - DBeaver connected.
-- FastAPI initialized.
-- Backend-database connection verified.
+- FastAPI initialized and database connection verified.
+- Firebase Authentication (Admin + Web SDK) and PostgreSQL RBAC active.
+- Legacy custom JWT, Argon2id hashing, and refresh-session code removed.
+- Removal migration generated (not yet applied).
+- Local Firebase Auth Emulator (`demo-shiftaro`) + `shiftaro_demo` verified.
 
 ## Next Milestone
 
-Migrate authentication incrementally to Firebase Authentication
-(starting with Firebase Admin SDK integration) while retaining
-PostgreSQL for user accounts and database-based RBAC.
+Build role-specific dashboards and core recruitment workflows
+(jobs, shifts, applications) on top of Firebase Auth + RBAC.
 ## Frontend Design Instructions
 
 Before designing, implementing, or modifying any web

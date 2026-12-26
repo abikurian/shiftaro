@@ -2,8 +2,6 @@ alembic==1.20.1
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
-argon2-cffi==25.1.0
-argon2-cffi-bindings==26.2.0
 CacheControl==0.15.0
 certifi==2026.11.20
 cffi==2.1.1
@@ -11,7 +9,6 @@ charset-normalizer==3.5.3
 click==8.5.1
 cryptography==51.0.1
 dnspython==2.9.2
-email-validator==2.4.0
 fastapi==0.168.4
 firebase_admin==7.8.0
 google-api-core==2.46.2
@@ -39,7 +36,6 @@ proto-plus==1.29.0
 protobuf==7.37.1
 psycopg==3.3.11
 psycopg-binary==3.3.11
-pwdlib==0.4.2
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycparser==3.12

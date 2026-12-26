@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -5,11 +7,19 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from .core.firebase import validate_firebase_environment
 from .database import engine
 from .routers.admin import router as admin_router
 from .routers.auth import router as auth_router
 
-app = FastAPI(title="Shiftaro API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    validate_firebase_environment()
+    yield
+
+
+app = FastAPI(title="Shiftaro API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(admin_router)
 
