@@ -1,3 +1,4 @@
+import logging
 import os
 import threading
 from pathlib import Path
@@ -10,7 +11,9 @@ from firebase_admin import auth, credentials, exceptions
 ROOT_DIR = Path(__file__).resolve().parents[3]
 load_dotenv(ROOT_DIR / ".env")
 
+logger = logging.getLogger(__name__)
 _init_lock = threading.Lock()
+FIREBASE_CLOCK_SKEW_SECONDS = 10
 
 
 class InvalidFirebaseTokenError(Exception):
@@ -42,6 +45,15 @@ def get_firebase_app() -> firebase_admin.App:
             if not project_id:
                 raise RuntimeError("FIREBASE_PROJECT_ID environment variable is not set")
 
+            emulator_host = os.getenv("FIREBASE_AUTH_EMULATOR_HOST")
+            if emulator_host:
+                if project_id != "demo-shiftaro":
+                    raise RuntimeError(
+                        "FIREBASE_AUTH_EMULATOR_HOST is only allowed with demo-shiftaro."
+                    )
+                # Local emulator mode: never load real service account credentials.
+                return firebase_admin.initialize_app(options={"projectId": project_id})
+
             cred = credentials.ApplicationDefault()
             return firebase_admin.initialize_app(
                 cred,
@@ -64,6 +76,7 @@ def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
             id_token,
             app=get_firebase_app(),
             check_revoked=True,
+            clock_skew_seconds=FIREBASE_CLOCK_SKEW_SECONDS,
         )
     except (
         auth.InvalidIdTokenError,
@@ -72,8 +85,10 @@ def verify_firebase_id_token(id_token: str) -> dict[str, Any]:
         auth.UserDisabledError,
         ValueError,
     ) as exc:
+        logger.warning("Firebase ID token rejected (%s)", type(exc).__name__)
         raise InvalidFirebaseTokenError("Invalid or revoked Firebase ID token") from exc
     except (auth.CertificateFetchError, exceptions.FirebaseError) as exc:
+        logger.error("Firebase verification service error (%s)", type(exc).__name__)
         raise FirebaseServiceUnavailableError(
             "Firebase authentication service is temporarily unavailable"
         ) from exc

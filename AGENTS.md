@@ -16,6 +16,7 @@ and hospitality industry.
 - Search: Elasticsearch
 - AI: Sentence Transformers, scikit-learn
 - Auth (Planned Migration): Firebase Authentication (retaining PostgreSQL, SQLAlchemy, Alembic, FastAPI, and database-based role authorization)
+- Local Demo Mode: Firebase Auth Emulator (`demo-shiftaro`, localhost only) + separate PostgreSQL database `shiftaro_demo`
 - Infrastructure: Docker Compose
 
 ## Project Structure
