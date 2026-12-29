@@ -59,10 +59,7 @@ export function VerifyEmailPage() {
       <div className="space-y-5">
         <div className="rounded-md border border-[#DDD7CE] bg-white px-4 py-3 text-sm">
           <p className="text-[#5B5852]">Signed in as</p>
-          <p
-            className="mt-0.5 break-all font-medium text-[#1A1A18]"
-            style={{ fontFamily: 'var(--font-mono)' }}
-          >
+          <p className="mt-0.5 break-all font-medium text-[#1A1A18]">
             {firebaseUser?.email ?? 'Unknown email'}
           </p>
         </div>
