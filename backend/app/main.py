@@ -11,6 +11,8 @@ from .core.firebase import validate_firebase_environment
 from .database import engine
 from .routers.admin import router as admin_router
 from .routers.auth import router as auth_router
+from .routers.employers import router as employers_router
+from .routers.workers import router as workers_router
 
 
 @asynccontextmanager
@@ -22,6 +24,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Shiftaro API", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(workers_router)
+app.include_router(employers_router)
 
 
 @app.exception_handler(RequestValidationError)
