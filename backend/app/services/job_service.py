@@ -3,11 +3,12 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models.employer_profile import EmployerProfile
 from app.models.job import Job
+from app.models.job_application import JobApplication
 from app.schemas.job import (
     JobCategory,
     JobPage,
@@ -97,8 +98,42 @@ def update_job(
     job = get_job(db, employer_id, job_id, lock=True)
     if job.status != "open":
         raise HTTPException(409, "Closed or cancelled jobs cannot be changed.")
-    if isinstance(payload, JobWriteRequest) and job.shift_start <= datetime.now(timezone.utc):
-        raise HTTPException(409, "The shift has already started.")
+    if isinstance(payload, JobWriteRequest):
+        if job.shift_start <= datetime.now(timezone.utc):
+            raise HTTPException(409, "The shift has already started.")
+        has_applications = (
+            db.scalar(
+                select(func.count())
+                .select_from(JobApplication)
+                .where(JobApplication.job_id == job.id)
+            )
+            or 0
+        ) > 0
+        if has_applications:
+            raise HTTPException(
+                409,
+                "Jobs with existing applications cannot be edited.",
+            )
+    else:
+        if payload.status == "closed":
+            db.execute(
+                update(JobApplication)
+                .where(
+                    JobApplication.job_id == job.id,
+                    JobApplication.status == "pending",
+                )
+                .values(status="rejected", updated_at=func.now())
+            )
+        elif payload.status == "cancelled":
+            db.execute(
+                update(JobApplication)
+                .where(
+                    JobApplication.job_id == job.id,
+                    JobApplication.status.in_(("pending", "accepted")),
+                )
+                .values(status="cancelled", updated_at=func.now())
+            )
+
     for field, value in payload.model_dump().items():
         setattr(job, field, value)
     db.commit()
@@ -127,7 +162,19 @@ def list_available_jobs(
         )
 
     now = datetime.now(timezone.utc)
-    conditions = [Job.status == "open", Job.shift_start > now]
+    accepted_count = (
+        select(func.count(JobApplication.id))
+        .where(
+            JobApplication.job_id == Job.id,
+            JobApplication.status == "accepted",
+        )
+        .scalar_subquery()
+    )
+    conditions = [
+        Job.status == "open",
+        Job.shift_start > now,
+        accepted_count < Job.vacancies,
+    ]
 
     if search is not None and search.strip():
         pattern = f"%{_escape_like(search.strip())}%"
@@ -194,10 +241,23 @@ def list_available_jobs(
 
 def get_available_job(db: Session, job_id: UUID) -> WorkerJobResponse:
     now = datetime.now(timezone.utc)
+    accepted_count = (
+        select(func.count(JobApplication.id))
+        .where(
+            JobApplication.job_id == Job.id,
+            JobApplication.status == "accepted",
+        )
+        .scalar_subquery()
+    )
     row = db.execute(
         select(Job, EmployerProfile.business_name)
         .join(EmployerProfile, Job.employer_id == EmployerProfile.user_id)
-        .where(Job.id == job_id, Job.status == "open", Job.shift_start > now)
+        .where(
+            Job.id == job_id,
+            Job.status == "open",
+            Job.shift_start > now,
+            accepted_count < Job.vacancies,
+        )
     ).first()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found.")

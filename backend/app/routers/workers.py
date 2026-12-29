@@ -8,6 +8,12 @@ from sqlalchemy.orm import Session
 from app.core.permissions import require_roles
 from app.database import get_db
 from app.models.user import User, UserRole
+from app.schemas.application import (
+    ApplicationCreateRequest,
+    ApplicationStatus,
+    WorkerApplicationPage,
+    WorkerApplicationResponse,
+)
 from app.schemas.job import (
     JobCategory,
     WorkerJobPage,
@@ -15,6 +21,11 @@ from app.schemas.job import (
     WorkerJobSort,
 )
 from app.schemas.profile import WorkerProfileResponse, WorkerProfileUpsertRequest
+from app.services.application_service import (
+    apply_to_job,
+    list_worker_applications,
+    withdraw_application,
+)
 from app.services.job_service import get_available_job, list_available_jobs
 from app.services.profile_service import get_worker_profile, upsert_worker_profile
 
@@ -86,3 +97,46 @@ def discover_job_detail(
     db: Session = Depends(get_db),
 ) -> WorkerJobResponse:
     return get_available_job(db, job_id)
+
+
+@router.post(
+    "/jobs/{job_id}/applications",
+    response_model=WorkerApplicationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_job_application(
+    job_id: UUID,
+    payload: ApplicationCreateRequest,
+    current_user: User = Depends(require_roles(UserRole.WORKER)),
+    db: Session = Depends(get_db),
+) -> WorkerApplicationResponse:
+    return apply_to_job(db, current_user.id, job_id, payload)
+
+
+@router.get("/me/applications", response_model=WorkerApplicationPage)
+def list_my_applications(
+    status_filter: ApplicationStatus | None = Query(default=None, alias="status"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=50),
+    current_user: User = Depends(require_roles(UserRole.WORKER)),
+    db: Session = Depends(get_db),
+) -> WorkerApplicationPage:
+    return list_worker_applications(
+        db,
+        current_user.id,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.post(
+    "/me/applications/{application_id}/withdraw",
+    response_model=WorkerApplicationResponse,
+)
+def withdraw_my_application(
+    application_id: UUID,
+    current_user: User = Depends(require_roles(UserRole.WORKER)),
+    db: Session = Depends(get_db),
+) -> WorkerApplicationResponse:
+    return withdraw_application(db, current_user.id, application_id)

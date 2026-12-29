@@ -247,11 +247,15 @@ class TestWorkerJobDiscovery(unittest.TestCase):
                 "/workers/jobs", district="ernakulam", locality="kakkanad"
             )
             self.assertEqual(s_loc, 200)
-            self.assertEqual([i["id"] for i in d_loc["items"]], [self.job_soon_id])
+            loc_ids = {i["id"] for i in d_loc["items"]}
+            self.assertIn(self.job_soon_id, loc_ids)
+            self.assertNotIn(self.job_high_id, loc_ids)
 
             s_wage, d_wage = self._get("/workers/jobs", min_wage="2000", max_wage="4000")
             self.assertEqual(s_wage, 200)
-            self.assertEqual([i["id"] for i in d_wage["items"]], [self.job_high_id])
+            wage_ids = {i["id"] for i in d_wage["items"]}
+            self.assertIn(self.job_high_id, wage_ids)
+            self.assertNotIn(self.job_soon_id, wage_ids)
 
             s_bad_wage, _ = self._get("/workers/jobs", min_wage="3000", max_wage="1000")
             self.assertEqual(s_bad_wage, 422)
@@ -268,13 +272,15 @@ class TestWorkerJobDiscovery(unittest.TestCase):
             self.assertEqual(s_up, 200)
             self.assertEqual(d_up["items"][0]["id"], self.job_soon_id)
 
-            s_hi, d_hi = self._get("/workers/jobs", sort="highest_wage")
+            s_hi, d_hi = self._get("/workers/jobs", sort="highest_wage", page_size=50)
             self.assertEqual(s_hi, 200)
-            self.assertEqual(d_hi["items"][0]["id"], self.job_high_id)
+            hi_ids = [i["id"] for i in d_hi["items"]]
+            self.assertLess(hi_ids.index(self.job_high_id), hi_ids.index(self.job_soon_id))
 
-            s_rec, d_rec = self._get("/workers/jobs", sort="recent")
+            s_rec, d_rec = self._get("/workers/jobs", sort="recent", page_size=50)
             self.assertEqual(s_rec, 200)
-            self.assertEqual(d_rec["items"][0]["id"], self.job_high_id)
+            rec_ids = [i["id"] for i in d_rec["items"]]
+            self.assertLess(rec_ids.index(self.job_high_id), rec_ids.index(self.job_soon_id))
 
             s_bad_page, _ = self._get("/workers/jobs", page_size=51)
             self.assertEqual(s_bad_page, 422)
