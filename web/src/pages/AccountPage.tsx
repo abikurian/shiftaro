@@ -48,10 +48,7 @@ export function AccountPage() {
           <dl className="divide-y divide-[#DDD7CE] rounded-md border border-[#DDD7CE] bg-white">
             <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <dt className="text-xs font-medium text-[#5B5852] uppercase">Email</dt>
-              <dd
-                className="break-all text-sm text-[#1A1A18]"
-                style={{ fontFamily: 'var(--font-mono)' }}
-              >
+              <dd className="break-all text-sm text-[#1A1A18]">
                 {backendUser.email}
               </dd>
             </div>
@@ -71,10 +68,7 @@ export function AccountPage() {
               <dt className="text-xs font-medium text-[#5B5852] uppercase">
                 Email verified
               </dt>
-              <dd
-                className="text-xs text-[#1A1A18]"
-                style={{ fontFamily: 'var(--font-mono)' }}
-              >
+              <dd className="text-xs text-[#1A1A18]">
                 {formatTimestamp(backendUser.email_verified_at)}
               </dd>
             </div>

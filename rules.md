@@ -63,7 +63,9 @@ and the page's single job, and design specifically for that.
 Type carries the personality. Never leave it as a default.
 
 - **Pair two faces with intent:** a characterful display/heading face used with restraint,
-  plus a clean, legible body face. Optionally a third utility face for captions or data.
+  plus a clean, legible body face.
+- **Avoid monospace fonts in the user-facing interface.** Use the existing sans-serif body
+  font for emails, labels, timestamps, account details, buttons and form fields.
 - **Avoid the tired defaults** as your whole system: plain Inter, Roboto, Open Sans, system-ui.
   They're fine as a *body* in some briefs, but pair them with a real display face and a
   deliberate scale.

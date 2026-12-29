@@ -64,10 +64,7 @@ export function OnboardPage() {
         {firebaseUser?.email && (
           <p className="text-sm text-[#5B5852]">
             Verified email:{' '}
-            <span
-              className="font-medium text-[#1A1A18]"
-              style={{ fontFamily: 'var(--font-mono)' }}
-            >
+            <span className="font-medium text-[#1A1A18]">
               {firebaseUser.email}
             </span>
           </p>
