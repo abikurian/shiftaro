@@ -6,6 +6,8 @@ from sqlalchemy import create_engine, pool
 from app.database import Base, DATABASE_URL
 from app.models import (  # noqa: F401 - register models with Base.metadata
     EmployerProfile,
+    Job,
+    JobApplication,
     User,
     WorkerProfile,
 )

@@ -17,6 +17,21 @@ def _strip_text(value: object) -> object:
     return value
 
 
+def normalize_skills(value: list[str]) -> list[str]:
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for raw_skill in value:
+        cleaned = " ".join(raw_skill.strip().lower().split())
+        if not cleaned:
+            continue
+        if len(cleaned) > 50:
+            raise ValueError("Each skill must be at most 50 characters long")
+        if cleaned not in seen:
+            seen.add(cleaned)
+            normalized.append(cleaned)
+    return normalized
+
+
 class WorkerProfileUpsertRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -28,6 +43,8 @@ class WorkerProfileUpsertRequest(BaseModel):
     experience_months: int = Field(default=0, ge=0, le=600)
     bio: str | None = Field(default=None, max_length=1000)
 
+    _normalize_skills = field_validator("skills")(normalize_skills)
+
     @field_validator("full_name", "district", "locality", mode="before")
     @classmethod
     def strip_required_fields(cls, value: object) -> object:
@@ -37,22 +54,6 @@ class WorkerProfileUpsertRequest(BaseModel):
     @classmethod
     def clean_optional_fields(cls, value: object) -> object:
         return _normalize_optional_text(value)
-
-    @field_validator("skills")
-    @classmethod
-    def normalize_skills(cls, value: list[str]) -> list[str]:
-        normalized: list[str] = []
-        seen: set[str] = set()
-        for raw_skill in value:
-            cleaned = " ".join(raw_skill.strip().lower().split())
-            if not cleaned:
-                continue
-            if len(cleaned) > 50:
-                raise ValueError("Each skill must be at most 50 characters long")
-            if cleaned not in seen:
-                seen.add(cleaned)
-                normalized.append(cleaned)
-        return normalized
 
 
 class WorkerProfileResponse(BaseModel):
