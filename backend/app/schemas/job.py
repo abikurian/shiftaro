@@ -9,15 +9,18 @@ from pydantic import (
 
 from app.schemas.profile import normalize_skills
 
+JobCategory = Literal[
+    "catering", "photography", "videography", "event_management",
+    "hospitality", "decoration", "other",
+]
+WorkerJobSort = Literal["upcoming", "highest_wage", "recent"]
+
 
 class JobDetails(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     title: str = Field(min_length=1, max_length=150)
-    category: Literal[
-        "catering", "photography", "videography", "event_management",
-        "hospitality", "decoration", "other",
-    ]
+    category: JobCategory
     description: str = Field(min_length=1, max_length=5000)
     district: str = Field(min_length=1, max_length=80)
     locality: str = Field(min_length=1, max_length=120)
@@ -60,6 +63,35 @@ class JobResponse(JobDetails):
 
 class JobPage(BaseModel):
     items: list[JobResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+class WorkerJobResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    category: JobCategory
+    description: str
+    district: str
+    locality: str
+    venue: str | None
+    shift_start: datetime
+    shift_end: datetime
+    wage_per_shift: Decimal
+    vacancies: int
+    required_skills: list[str]
+    minimum_experience_months: int
+    status: Literal["open", "closed", "cancelled"]
+    employer_business_name: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class WorkerJobPage(BaseModel):
+    items: list[WorkerJobResponse]
     total: int
     page: int
     page_size: int
