@@ -13,6 +13,7 @@ and part-time workers seeking local employment opportunities.
 - Web: React and TypeScript
 - Mobile: React Native and Expo
 - Backend: FastAPI and Python
+- Auth: Firebase Authentication + PostgreSQL RBAC
 - Database: PostgreSQL
 - Search: Elasticsearch
 - AI: Sentence Transformers

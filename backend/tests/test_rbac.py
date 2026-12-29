@@ -1,40 +1,33 @@
 import asyncio
 import json
-import os
 import unittest
-from uuid import UUID
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import patch
 
+import jwt
 from sqlalchemy import select, text
 from sqlalchemy.orm import sessionmaker
 
-from app.core.security import create_access_token, verify_password
+from app.core.firebase import InvalidFirebaseTokenError
 from app.database import engine, get_db
 from app.main import app
 from app.models.user import User, UserRole
-from scripts.create_admin import AdminCreationError, create_admin_user
-from tests.test_auth import asgi_request
+from scripts.create_firebase_admin import (
+    FirebaseAdminProvisioningError,
+    provision_firebase_admin,
+)
+from tests.helpers import asgi_request
 
 
 class TestRBAC(unittest.TestCase):
-    TEST_PASSWORD = "CorrectHorseBattery99!"
+    ADMIN_UID = "fb-rbac-admin-uid-001"
     ADMIN_EMAIL = "rbac.admin.test@example.com"
+    WORKER_UID = "fb-rbac-worker-uid-002"
     WORKER_EMAIL = "rbac.worker.test@example.com"
+    EMPLOYER_UID = "fb-rbac-employer-uid-003"
     EMPLOYER_EMAIL = "rbac.employer.test@example.com"
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls._had_secret = "JWT_SECRET_KEY" in os.environ
-        cls._original_secret = os.environ.get("JWT_SECRET_KEY")
-        os.environ["JWT_SECRET_KEY"] = (
-            "test-only-jwt-secret-key-do-not-use-in-production-0123456789"
-        )
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        if cls._had_secret and cls._original_secret is not None:
-            os.environ["JWT_SECRET_KEY"] = cls._original_secret
-        else:
-            os.environ.pop("JWT_SECRET_KEY", None)
+    MOCK_HEADERS = {"Authorization": "Bearer mock-firebase-token"}
 
     def setUp(self) -> None:
         self.connection = engine.connect()
@@ -63,169 +56,248 @@ class TestRBAC(unittest.TestCase):
     def _request(self, *args, **kwargs) -> tuple[int, dict | list]:
         return asyncio.run(asgi_request(*args, **kwargs))
 
-    def _register_public(self, email: str, role: str) -> dict:
-        status_code, data = self._request(
-            "POST",
-            "/auth/register",
-            body={"email": email, "password": self.TEST_PASSWORD, "role": role},
+    def _claims(self, uid: str, email: str, verified: bool = True) -> dict:
+        return {"uid": uid, "email": email, "email_verified": verified}
+
+    def _fb_user(
+        self,
+        email: str,
+        email_verified: bool = True,
+        disabled: bool = False,
+    ) -> SimpleNamespace:
+        return SimpleNamespace(
+            email=email,
+            email_verified=email_verified,
+            disabled=disabled,
         )
+
+    def _onboard(self, uid: str, email: str, role: str) -> dict:
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims(uid, email),
+        ):
+            status_code, data = self._request(
+                "POST",
+                "/auth/firebase/onboard",
+                body={"role": role},
+                headers=self.MOCK_HEADERS,
+            )
         self.assertEqual(status_code, 201, data)
         assert isinstance(data, dict)
         return data
 
-    def _create_admin(self, email: str = ADMIN_EMAIL) -> User:
-        with self.SessionLocal() as db:
-            admin = create_admin_user(db, email=email, password=self.TEST_PASSWORD)
-            return admin
+    def _provision_admin(
+        self, uid: str = ADMIN_UID, email: str = ADMIN_EMAIL
+    ) -> User:
+        with (
+            patch("scripts.create_firebase_admin.get_firebase_app", return_value=object()),
+            patch(
+                "scripts.create_firebase_admin.auth.get_user",
+                return_value=self._fb_user(email),
+            ),
+            self.SessionLocal() as db,
+        ):
+            return provision_firebase_admin(db, uid)
 
-    def _bearer(self, user_id: UUID | str, role: str) -> dict[str, str]:
-        uid = user_id if isinstance(user_id, UUID) else UUID(user_id)
-        token, _ = create_access_token(uid, role)
-        return {"Authorization": f"Bearer {token}"}
+    def test_firebase_admin_can_list_users_with_pagination_and_safe_fields(self) -> None:
+        self._provision_admin()
+        self._onboard(self.WORKER_UID, self.WORKER_EMAIL, "worker")
+        self._onboard(self.EMPLOYER_UID, self.EMPLOYER_EMAIL, "employer")
 
-    def test_admin_can_list_users_with_pagination_and_safe_fields(self) -> None:
-        admin = self._create_admin()
-        self._register_public(self.WORKER_EMAIL, "worker")
-        self._register_public(self.EMPLOYER_EMAIL, "employer")
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims(self.ADMIN_UID, self.ADMIN_EMAIL),
+        ):
+            status_code, page = self._request(
+                "GET", "/admin/users", headers=self.MOCK_HEADERS
+            )
+            self.assertEqual(status_code, 200, page)
+            assert isinstance(page, list)
+            self.assertGreaterEqual(len(page), 3)
 
-        headers = self._bearer(admin.id, UserRole.ADMIN.value)
+            serialized = json.dumps(page)
+            self.assertNotIn("hashed_password", serialized)
+            self.assertNotIn("refresh_token", serialized)
+            self.assertNotIn("access_token", serialized)
 
-        # Page 1: limit=2, offset=0
-        status_code, page1 = self._request(
-            "GET",
-            "/admin/users",
-            headers=headers,
-        )
-        self.assertEqual(status_code, 200, page1)
-        assert isinstance(page1, list)
-        self.assertGreaterEqual(len(page1), 3)
+            code, limited = self._request(
+                "GET",
+                "/admin/users",
+                headers=self.MOCK_HEADERS,
+                query_string="limit=2&offset=0",
+            )
+            self.assertEqual(code, 200)
+            assert isinstance(limited, list)
+            self.assertEqual(len(limited), 2)
 
-        serialized = json.dumps(page1)
-        self.assertNotIn("hashed_password", serialized)
-        self.assertNotIn("refresh_token", serialized)
-        self.assertNotIn("access_token", serialized)
-
-        # Verify query pagination using direct route call via ASGI query string
-        # Test invalid limit > 100 via ASGI scope query_string
-        async def get_with_qs(qs: str) -> tuple[int, dict | list]:
-            scope = {
-                "type": "http",
-                "asgi": {"version": "3.0"},
-                "http_version": "1.1",
-                "method": "GET",
-                "scheme": "http",
-                "path": "/admin/users",
-                "raw_path": f"/admin/users?{qs}".encode(),
-                "query_string": qs.encode(),
-                "headers": [(b"authorization", headers["Authorization"].encode())],
-                "server": ("testserver", 80),
-            }
-            async def receive():
-                return {"type": "http.disconnect"}
-            code = 0
-            chunks: list[bytes] = []
-            async def send(msg):
-                nonlocal code
-                if msg["type"] == "http.response.start":
-                    code = msg["status"]
-                elif msg["type"] == "http.response.body":
-                    chunks.append(msg.get("body", b""))
-            await app(scope, receive, send)
-            return code, json.loads(b"".join(chunks).decode())
-
-        code, limited = asyncio.run(get_with_qs("limit=2&offset=0"))
-        self.assertEqual(code, 200)
-        assert isinstance(limited, list)
-        self.assertEqual(len(limited), 2)
-
-        code, over_limit = asyncio.run(get_with_qs("limit=101&offset=0"))
-        self.assertEqual(code, 422, over_limit)
+            code, over_limit = self._request(
+                "GET",
+                "/admin/users",
+                headers=self.MOCK_HEADERS,
+                query_string="limit=101&offset=0",
+            )
+            self.assertEqual(code, 422, over_limit)
 
     def test_worker_and_employer_denied_403(self) -> None:
-        worker = self._register_public(self.WORKER_EMAIL, "worker")
-        employer = self._register_public(self.EMPLOYER_EMAIL, "employer")
+        self._onboard(self.WORKER_UID, self.WORKER_EMAIL, "worker")
+        self._onboard(self.EMPLOYER_UID, self.EMPLOYER_EMAIL, "employer")
 
-        s_worker, _ = self._request(
-            "GET", "/admin/users", headers=self._bearer(worker["id"], "worker")
-        )
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims(self.WORKER_UID, self.WORKER_EMAIL),
+        ):
+            s_worker, _ = self._request("GET", "/admin/users", headers=self.MOCK_HEADERS)
         self.assertEqual(s_worker, 403)
 
-        s_employer, _ = self._request(
-            "GET", "/admin/users", headers=self._bearer(employer["id"], "employer")
-        )
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims(self.EMPLOYER_UID, self.EMPLOYER_EMAIL),
+        ):
+            s_employer, _ = self._request("GET", "/admin/users", headers=self.MOCK_HEADERS)
         self.assertEqual(s_employer, 403)
 
-    def test_unauthenticated_denied_401(self) -> None:
-        status_code, _ = self._request("GET", "/admin/users")
+    def test_unauthenticated_and_invalid_token_denied_401(self) -> None:
+        s_missing, _ = self._request("GET", "/admin/users")
+        self.assertEqual(s_missing, 401)
+
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            side_effect=InvalidFirebaseTokenError("invalid"),
+        ):
+            s_invalid, _ = self._request("GET", "/admin/users", headers=self.MOCK_HEADERS)
+        self.assertEqual(s_invalid, 401)
+
+    def test_legacy_hs256_jwt_cannot_access_admin_endpoint(self) -> None:
+        admin = self._provision_admin()
+        now = datetime.now(timezone.utc)
+        legacy_token = jwt.encode(
+            {
+                "sub": str(admin.id),
+                "role": UserRole.ADMIN.value,
+                "type": "access",
+                "iat": now,
+                "exp": now + timedelta(minutes=15),
+            },
+            "legacy-dummy-secret-not-used-by-firebase",
+            algorithm="HS256",
+        )
+        status_code, _ = self._request(
+            "GET",
+            "/admin/users",
+            headers={"Authorization": f"Bearer {legacy_token}"},
+        )
         self.assertEqual(status_code, 401)
 
-    def test_inactive_admin_rejected_401(self) -> None:
-        admin = self._create_admin()
-        headers = self._bearer(admin.id, UserRole.ADMIN.value)
-
+    def test_inactive_admin_and_unonboarded_user_rejected(self) -> None:
+        admin = self._provision_admin()
         with self.SessionLocal() as db:
             db_admin = db.scalar(select(User).where(User.id == admin.id))
             assert db_admin is not None
             db_admin.is_active = False
             db.commit()
 
-        status_code, _ = self._request("GET", "/admin/users", headers=headers)
-        self.assertEqual(status_code, 401)
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims(self.ADMIN_UID, self.ADMIN_EMAIL),
+        ):
+            s_inactive, _ = self._request("GET", "/admin/users", headers=self.MOCK_HEADERS)
+        self.assertEqual(s_inactive, 403)
 
-    def test_public_admin_registration_prohibited(self) -> None:
-        status_code, data = self._request(
-            "POST",
-            "/auth/register",
-            body={
-                "email": self.ADMIN_EMAIL,
-                "password": self.TEST_PASSWORD,
-                "role": "admin",
-            },
-        )
-        self.assertEqual(status_code, 422, data)
-        self.assertNotIn(self.TEST_PASSWORD, json.dumps(data))
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims("fb-unonboarded-uid", "new@example.com"),
+        ):
+            s_unonboarded, _ = self._request("GET", "/admin/users", headers=self.MOCK_HEADERS)
+        self.assertEqual(s_unonboarded, 403)
 
-    def test_database_role_overrides_jwt_claim(self) -> None:
-        # Worker holding a JWT claiming role="admin" must be denied (403)
-        worker = self._register_public(self.WORKER_EMAIL, "worker")
-        spoofed_admin_headers = self._bearer(worker["id"], UserRole.ADMIN.value)
-        s_spoofed, _ = self._request("GET", "/admin/users", headers=spoofed_admin_headers)
+    def test_public_admin_onboarding_prohibited(self) -> None:
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=self._claims(self.ADMIN_UID, self.ADMIN_EMAIL),
+        ):
+            s_fb, _ = self._request(
+                "POST",
+                "/auth/firebase/onboard",
+                body={"role": "admin"},
+                headers=self.MOCK_HEADERS,
+            )
+        self.assertEqual(s_fb, 422)
+
+    def test_database_role_overrides_token_claim(self) -> None:
+        self._onboard(self.WORKER_UID, self.WORKER_EMAIL, "worker")
+        spoofed_claims = {
+            "uid": self.WORKER_UID,
+            "email": self.WORKER_EMAIL,
+            "email_verified": True,
+            "role": UserRole.ADMIN.value,
+        }
+        with patch(
+            "app.core.firebase_auth.verify_firebase_id_token",
+            return_value=spoofed_claims,
+        ):
+            s_spoofed, _ = self._request("GET", "/admin/users", headers=self.MOCK_HEADERS)
         self.assertEqual(s_spoofed, 403)
 
-        # Admin holding a JWT with stale role="worker" must be allowed (200)
-        admin = self._create_admin()
-        stale_worker_headers = self._bearer(admin.id, UserRole.WORKER.value)
-        s_stale, _ = self._request("GET", "/admin/users", headers=stale_worker_headers)
-        self.assertEqual(s_stale, 200)
-
-    def test_create_admin_script_validation_and_no_promotion(self) -> None:
-        # Creates Argon2id-hashed admin cleanly
-        admin = self._create_admin(f"  {self.ADMIN_EMAIL.upper()}  ")
+    def test_firebase_admin_provisioning_safety(self) -> None:
+        admin = self._provision_admin()
+        self.assertEqual(admin.firebase_uid, self.ADMIN_UID)
         self.assertEqual(admin.email, self.ADMIN_EMAIL)
         self.assertEqual(admin.role, UserRole.ADMIN.value)
-        self.assertTrue(admin.hashed_password.startswith("$argon2id$"))
-        self.assertTrue(verify_password(self.TEST_PASSWORD, admin.hashed_password))
+        self.assertIsNotNone(admin.email_verified_at)
 
-        # Rejects duplicate worker email without promoting to admin
-        self._register_public(self.WORKER_EMAIL, "worker")
-        with self.SessionLocal() as db:
-            with self.assertRaises(AdminCreationError):
-                create_admin_user(db, email=self.WORKER_EMAIL, password=self.TEST_PASSWORD)
-            worker_after = db.scalar(select(User).where(User.email == self.WORKER_EMAIL))
-            assert worker_after is not None
-            self.assertEqual(worker_after.role, UserRole.WORKER.value)
+        with (
+            patch("scripts.create_firebase_admin.get_firebase_app", return_value=object()),
+            patch(
+                "scripts.create_firebase_admin.auth.get_user",
+                return_value=self._fb_user(self.ADMIN_EMAIL),
+            ),
+            self.SessionLocal() as db,
+            self.assertRaises(FirebaseAdminProvisioningError),
+        ):
+            provision_firebase_admin(db, self.ADMIN_UID)
 
-        # Rejects short password
+        self._onboard(self.WORKER_UID, self.WORKER_EMAIL, "worker")
+        with (
+            patch("scripts.create_firebase_admin.get_firebase_app", return_value=object()),
+            patch(
+                "scripts.create_firebase_admin.auth.get_user",
+                return_value=self._fb_user(self.WORKER_EMAIL),
+            ),
+            self.SessionLocal() as db,
+            self.assertRaises(FirebaseAdminProvisioningError),
+        ):
+            provision_firebase_admin(db, "fb-other-uid-999")
         with self.SessionLocal() as db:
-            with self.assertRaises(AdminCreationError):
-                create_admin_user(db, email="short.admin@example.com", password="short")
+            worker = db.scalar(select(User).where(User.email == self.WORKER_EMAIL))
+            assert worker is not None
+            self.assertEqual(worker.role, UserRole.WORKER.value)
+
+        with (
+            patch("scripts.create_firebase_admin.get_firebase_app", return_value=object()),
+            patch(
+                "scripts.create_firebase_admin.auth.get_user",
+                return_value=self._fb_user("unverified@example.com", email_verified=False),
+            ),
+            self.SessionLocal() as db,
+            self.assertRaises(FirebaseAdminProvisioningError),
+        ):
+            provision_firebase_admin(db, "fb-unverified-uid")
+
+        with (
+            patch("scripts.create_firebase_admin.get_firebase_app", return_value=object()),
+            patch(
+                "scripts.create_firebase_admin.auth.get_user",
+                return_value=self._fb_user("disabled@example.com", disabled=True),
+            ),
+            self.SessionLocal() as db,
+            self.assertRaises(FirebaseAdminProvisioningError),
+        ):
+            provision_firebase_admin(db, "fb-disabled-uid")
 
     def test_no_persisted_rbac_test_rows(self) -> None:
         with engine.connect() as verify_conn:
             count = verify_conn.execute(
-                text(
-                    "SELECT count(*) FROM users WHERE email IN (:a, :w, :e)"
-                ),
+                text("SELECT count(*) FROM users WHERE email IN (:a, :w, :e)"),
                 {
                     "a": self.ADMIN_EMAIL,
                     "w": self.WORKER_EMAIL,

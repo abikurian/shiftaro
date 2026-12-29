@@ -4,7 +4,7 @@ import {
   RequireFirebaseUser,
   RequireVerified,
 } from './components/ProtectedRoute'
-import { AuthProvider } from './hooks/useAuth'
+import { AuthProvider } from './hooks/AuthProvider'
 import { AccountPage } from './pages/AccountPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
