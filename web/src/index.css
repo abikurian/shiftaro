@@ -43,6 +43,11 @@
   }
 }
 
+/* Leave the last links reachable above Firebase's fixed local demo notice. */
+body:has(.firebase-emulator-warning) footer {
+  padding-bottom: 3.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

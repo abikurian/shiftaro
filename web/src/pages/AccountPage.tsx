@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Alert } from '../components/Alert'
 import { AuthLayout } from '../components/AuthLayout'
 import { useAuth } from '../hooks/useAuth'
@@ -12,7 +11,6 @@ function formatTimestamp(iso: string | null): string {
 
 export function AccountPage() {
   const { backendUser, accountError, refreshBackendUser, logout } = useAuth()
-  const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -20,7 +18,6 @@ export function AccountPage() {
     setSigningOut(true)
     try {
       await logout()
-      navigate('/login', { replace: true })
     } finally {
       setSigningOut(false)
     }
@@ -37,38 +34,37 @@ export function AccountPage() {
 
   return (
     <AuthLayout
-      eyebrow="Authenticated account"
       title="Your Shiftaro profile"
-      description="Temporary account view backed by PostgreSQL while role dashboards are in development."
+      description="Your account details and verification status."
     >
       <div className="space-y-5">
         {accountError && <Alert variant="error">{accountError}</Alert>}
 
         {backendUser ? (
-          <dl className="divide-y divide-[#DDD7CE] rounded-md border border-[#DDD7CE] bg-white">
+          <dl className="divide-y divide-[#C7CDC5] rounded-sm border border-[#C7CDC5] bg-white">
             <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <dt className="text-xs font-medium text-[#5B5852] uppercase">Email</dt>
-              <dd className="break-all text-sm text-[#1A1A18]">
+              <dt className="text-xs font-medium text-[#4F5A55] uppercase">Email</dt>
+              <dd className="break-all text-sm text-[#14352B]">
                 {backendUser.email}
               </dd>
             </div>
             <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <dt className="text-xs font-medium text-[#5B5852] uppercase">Role</dt>
-              <dd className="text-sm font-semibold capitalize text-[#1A1A18]">
+              <dt className="text-xs font-medium text-[#4F5A55] uppercase">Role</dt>
+              <dd className="text-sm font-semibold capitalize text-[#14352B]">
                 {backendUser.role}
               </dd>
             </div>
             <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <dt className="text-xs font-medium text-[#5B5852] uppercase">Status</dt>
+              <dt className="text-xs font-medium text-[#4F5A55] uppercase">Status</dt>
               <dd className="text-sm text-[#255F44]">
                 {backendUser.is_active ? 'Active' : 'Inactive'}
               </dd>
             </div>
             <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <dt className="text-xs font-medium text-[#5B5852] uppercase">
+              <dt className="text-xs font-medium text-[#4F5A55] uppercase">
                 Email verified
               </dt>
-              <dd className="text-xs text-[#1A1A18]">
+              <dd className="text-xs text-[#14352B]">
                 {formatTimestamp(backendUser.email_verified_at)}
               </dd>
             </div>
@@ -84,7 +80,7 @@ export function AccountPage() {
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="h-11 w-full rounded-md border border-[#DDD7CE] bg-white px-4 text-sm font-medium text-[#1A1A18] transition-colors hover:border-[#1A1A18] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-12 w-full rounded-sm border border-[#C7CDC5] bg-white px-4 text-sm font-medium text-[#14352B] transition-colors hover:border-[#14352B] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {refreshing ? 'Refreshing...' : 'Refresh account details'}
           </button>
@@ -93,7 +89,7 @@ export function AccountPage() {
             type="button"
             onClick={handleLogout}
             disabled={signingOut}
-            className="h-11 w-full rounded-md bg-[#1A1A18] px-4 text-sm font-medium text-[#F6F3EE] transition-colors hover:bg-[#B44C2B] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-12 w-full rounded-sm bg-[#14352B] px-4 text-sm font-medium text-[#F7F4EE] transition-colors hover:bg-[#0E2720] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {signingOut ? 'Signing out...' : 'Sign out'}
           </button>

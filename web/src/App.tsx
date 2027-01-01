@@ -4,6 +4,7 @@ import {
   RequireFirebaseUser,
   RequireVerified,
 } from './components/ProtectedRoute'
+import { PublicEntryRoute } from './components/PublicEntryRoute'
 import { AuthProvider } from './hooks/AuthProvider'
 import { AccountPage } from './pages/AccountPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
@@ -44,8 +45,8 @@ export function App() {
               </RequireAccount>
             }
           />
-          <Route path="/" element={<Navigate to="/account" replace />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="/" element={<PublicEntryRoute />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

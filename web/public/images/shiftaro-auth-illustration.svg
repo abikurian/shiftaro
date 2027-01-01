@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Connecting people with shifts</title>
+  <desc id="desc">Two overlapping shift cards with a calendar and checkmark, drawn in Shiftaro's green and ivory palette.</desc>
+  <rect width="800" height="1000" fill="#193E35"/>
+  <circle cx="400" cy="500" r="300" fill="#244C40"/>
+  <circle cx="400" cy="500" r="258" fill="none" stroke="#386153" stroke-width="1.5"/>
+  <path d="M105 716C194 830 361 862 504 811" fill="none" stroke="#386153" stroke-width="2" stroke-linecap="round"/>
+  <path d="M295 193C455 139 632 195 709 322" fill="none" stroke="#386153" stroke-width="2" stroke-linecap="round"/>
+  <!-- A shift ticket -->
+  <g transform="translate(376 451) rotate(-13)">
+    <path d="M-187-148H187V-38a28 28 0 0 0 0 56v130H-187V18a28 28 0 0 0 0-56Z" fill="#DCE5DA"/>
+    <path d="M-122-148V148" stroke="#92A89A" stroke-width="2" stroke-dasharray="6 9"/>
+    <path d="M-82-79H120M-82-35H79M-82 9H107" stroke="#193E35" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-83 71H-21" stroke="#719180" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <!-- Matching calendar card -->
+  <g transform="translate(479 565) rotate(12)">
+    <rect x="-157" y="-157" width="314" height="314" rx="21" fill="#102E27"/>
+    <rect x="-164" y="-170" width="314" height="314" rx="21" fill="#F6F3EE"/>
+    <path d="M-164-78H150" stroke="#193E35" stroke-width="3"/>
+    <path d="M-85-190V-144M71-190V-144" stroke="#B4C7B8" stroke-width="15" stroke-linecap="round"/>
+    <g fill="#B4C7B8">
+      <rect x="-112" y="-37" width="34" height="34" rx="4"/>
+      <rect x="-52" y="-37" width="34" height="34" rx="4"/>
+      <rect x="8" y="-37" width="34" height="34" rx="4"/>
+      <rect x="68" y="-37" width="34" height="34" rx="4"/>
+      <rect x="-112" y="22" width="34" height="34" rx="4"/>
+      <rect x="-52" y="22" width="34" height="34" rx="4"/>
+      <rect x="-112" y="81" width="34" height="24" rx="4"/>
+      <rect x="-52" y="81" width="34" height="24" rx="4"/>
+    </g>
+    <circle cx="59" cy="57" r="56" fill="#193E35"/>
+    <path d="M34 58l17 18 34-38" fill="none" stroke="#F6F3EE" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M182 275h51m-25.5-25.5v51" stroke="#DCE5DA" stroke-width="4" stroke-linecap="round"/>
+  <path d="M618 754h38m-19-19v38" stroke="#DCE5DA" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="157" cy="629" r="7" fill="#DCE5DA"/>
+  <circle cx="650" cy="336" r="7" fill="#DCE5DA"/>
+</svg>
