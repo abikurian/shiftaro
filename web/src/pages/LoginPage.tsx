@@ -1,23 +1,24 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { Alert } from '../components/Alert'
 import { AuthLayout } from '../components/AuthLayout'
+import { useRolePreference } from '../hooks/useRolePreference'
 import { useAuth } from '../hooks/useAuth'
 import { getAuthErrorMessage } from '../services/firebaseAuth'
 
 export function LoginPage() {
-  const { login, firebaseUser, backendUser, needsOnboarding, loading, configError } =
+  const { role, query } = useRolePreference()
+  const { login, firebaseUser, backendUser, needsOnboarding, accountError, loading, configError } =
     useAuth()
-  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   if (!loading && firebaseUser) {
-    if (!firebaseUser.emailVerified) return <Navigate to="/verify-email" replace />
-    if (needsOnboarding) return <Navigate to="/onboard" replace />
-    if (backendUser) return <Navigate to="/account" replace />
+    if (!firebaseUser.emailVerified) return <Navigate to={'/verify-email' + query} replace />
+    if (needsOnboarding) return <Navigate to={'/onboard' + query} replace />
+    if (backendUser || accountError) return <Navigate to="/account" replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -26,7 +27,6 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate('/account', { replace: true })
     } catch (err) {
       setError(getAuthErrorMessage(err))
     } finally {
@@ -36,9 +36,12 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      eyebrow="Sign in"
       title="Welcome back"
-      description="Sign in with your Shiftaro email and password to manage your account."
+      description={
+        role === 'worker' ? 'Sign in to find local shifts.'
+        : role === 'employer' ? 'Sign in to hire your crew.'
+        : 'Sign in to your Shiftaro account.'
+      }
     >
       <div className="space-y-5">
         {configError && <Alert variant="error">{configError}</Alert>}
@@ -48,7 +51,7 @@ export function LoginPage() {
           <div>
             <label
               htmlFor="login-email"
-              className="mb-1.5 block text-sm font-medium text-[#1A1A18]"
+              className="mb-1.5 block text-sm font-medium text-[#14352B]"
             >
               Email address
             </label>
@@ -59,7 +62,7 @@ export function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-11 w-full rounded-md border border-[#DDD7CE] bg-white px-3.5 text-sm text-[#1A1A18] placeholder:text-[#8E887E] focus:border-[#B44C2B] focus:outline-none"
+              className="min-h-12 w-full rounded-sm border border-[#C7CDC5] bg-white px-3.5 text-base text-[#14352B] placeholder:text-[#68746E] focus:border-[#14352B] focus:ring-1 focus:ring-[#14352B]"
               placeholder="you@example.com"
             />
           </div>
@@ -68,13 +71,13 @@ export function LoginPage() {
             <div className="mb-1.5 flex items-center justify-between">
               <label
                 htmlFor="login-password"
-                className="block text-sm font-medium text-[#1A1A18]"
+                className="block text-sm font-medium text-[#14352B]"
               >
                 Password
               </label>
               <Link
-                to="/forgot-password"
-                className="text-xs font-medium text-[#B44C2B] hover:underline"
+                to={'/forgot-password' + query}
+                className="text-sm -my-1.5 inline-flex min-h-11 items-center font-semibold text-[#14352B] underline underline-offset-4 hover:no-underline"
               >
                 Forgot password?
               </Link>
@@ -86,7 +89,7 @@ export function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-11 w-full rounded-md border border-[#DDD7CE] bg-white px-3.5 text-sm text-[#1A1A18] placeholder:text-[#8E887E] focus:border-[#B44C2B] focus:outline-none"
+              className="min-h-12 w-full rounded-sm border border-[#C7CDC5] bg-white px-3.5 text-base text-[#14352B] placeholder:text-[#68746E] focus:border-[#14352B] focus:ring-1 focus:ring-[#14352B]"
               placeholder="Enter your password"
             />
           </div>
@@ -94,15 +97,15 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting || Boolean(configError)}
-            className="h-11 w-full rounded-md bg-[#1A1A18] px-4 text-sm font-medium text-[#F6F3EE] transition-colors hover:bg-[#B44C2B] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-12 w-full rounded-sm bg-[#14352B] px-4 text-sm font-medium text-[#F7F4EE] transition-colors hover:bg-[#0E2720] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
-        <p className="border-t border-[#DDD7CE] pt-5 text-sm text-[#5B5852]">
+        <p className="text-sm text-[#4F5A55]">
           New to Shiftaro?{' '}
-          <Link to="/register" className="font-medium text-[#B44C2B] hover:underline">
+          <Link to={'/register' + query} className="-my-3 inline-flex min-h-11 items-center font-semibold text-[#14352B] underline underline-offset-4 hover:no-underline">
             Create an account
           </Link>
         </p>

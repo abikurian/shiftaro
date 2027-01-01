@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert } from '../components/Alert'
 import { AuthLayout } from '../components/AuthLayout'
+import { useRolePreference } from '../hooks/useRolePreference'
 import { useAuth } from '../hooks/useAuth'
 import { ApiError, type PublicUserRole } from '../types/auth'
 
@@ -13,19 +14,20 @@ const roleOptions: Array<{
   {
     value: 'worker',
     label: 'Worker',
-    description: 'Find local event and hospitality shifts that match your availability.',
+    description: 'Find local event and hospitality shifts.',
   },
   {
     value: 'employer',
     label: 'Employer',
-    description: 'Post event shifts and recruit verified hospitality staff.',
+    description: 'Post shifts and hire a crew.',
   },
 ]
 
 export function OnboardPage() {
+  const { role: preference } = useRolePreference()
   const { firebaseUser, completeOnboarding, logout } = useAuth()
   const navigate = useNavigate()
-  const [role, setRole] = useState<PublicUserRole>('worker')
+  const [role, setRole] = useState<PublicUserRole>(preference ?? 'worker')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,22 +51,16 @@ export function OnboardPage() {
     }
   }
 
-  async function handleLogout() {
-    await logout()
-    navigate('/login', { replace: true })
-  }
-
   return (
     <AuthLayout
-      eyebrow="Account setup"
       title="Choose your role"
-      description="Your email is verified. Pick how you will use Shiftaro to finish creating your account."
+      description="How will you use Shiftaro?"
     >
       <div className="space-y-5">
         {firebaseUser?.email && (
-          <p className="text-sm text-[#5B5852]">
+          <p className="text-sm text-[#4F5A55]">
             Verified email:{' '}
-            <span className="font-medium text-[#1A1A18]">
+            <span className="break-all font-medium text-[#14352B]">
               {firebaseUser.email}
             </span>
           </p>
@@ -80,10 +76,10 @@ export function OnboardPage() {
               return (
                 <label
                   key={option.value}
-                  className={`flex cursor-pointer items-start gap-3 rounded-md border px-4 py-3.5 transition-colors ${
+                  className={`flex cursor-pointer items-start gap-3 rounded-sm border px-4 py-3.5 transition-colors ${
                     selected
-                      ? 'border-[#1A1A18] bg-white'
-                      : 'border-[#DDD7CE] bg-white/60 hover:border-[#5B5852]'
+                      ? 'border-[#14352B] bg-white'
+                      : 'border-[#C7CDC5] bg-white/60 hover:border-[#4F5A55]'
                   }`}
                 >
                   <input
@@ -92,13 +88,13 @@ export function OnboardPage() {
                     value={option.value}
                     checked={selected}
                     onChange={() => setRole(option.value)}
-                    className="mt-1 h-4 w-4 accent-[#B44C2B]"
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#14352B]"
                   />
                   <span>
-                    <span className="block text-sm font-semibold text-[#1A1A18]">
+                    <span className="block text-sm font-semibold text-[#14352B]">
                       {option.label}
                     </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-[#5B5852]">
+                    <span className="mt-0.5 block text-sm leading-relaxed text-[#4F5A55]">
                       {option.description}
                     </span>
                   </span>
@@ -110,18 +106,18 @@ export function OnboardPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="h-11 w-full rounded-md bg-[#1A1A18] px-4 text-sm font-medium text-[#F6F3EE] transition-colors hover:bg-[#B44C2B] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-12 w-full rounded-sm bg-[#14352B] px-4 text-sm font-medium text-[#F7F4EE] transition-colors hover:bg-[#0E2720] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? 'Saving account...' : 'Continue to account'}
           </button>
         </form>
 
-        <p className="border-t border-[#DDD7CE] pt-5 text-sm text-[#5B5852]">
+        <p className="text-sm text-[#4F5A55]">
           Need to switch accounts?{' '}
           <button
             type="button"
-            onClick={handleLogout}
-            className="font-medium text-[#B44C2B] hover:underline"
+            onClick={logout}
+            className="-my-3 inline-flex min-h-11 items-center font-semibold text-[#14352B] underline underline-offset-4 hover:no-underline"
           >
             Sign out
           </button>
