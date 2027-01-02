@@ -458,16 +458,21 @@ export function WorkerJobsPage() {
                   <li key={job.id}>
                     <Link
                       to={`/worker/jobs/${job.id}`}
-                      className="group grid gap-4 py-6 transition-colors hover:bg-[#EFEAE1]/50 md:grid-cols-[1fr_260px] md:items-start md:gap-8 md:px-3"
+                      className="group grid gap-3 py-4 transition-colors hover:bg-[#EFEAE1]/50 md:grid-cols-[1fr_210px] md:items-center md:gap-6 md:px-3 lg:grid-cols-[1fr_210px_auto]"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#4F5A55]">
-                          {formatCategoryLabel(job.category)}
-                        </p>
-                        <h2 className="mt-1 text-xl font-bold text-[#14352B] group-hover:underline group-hover:underline-offset-4 sm:text-2xl">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4F5A55]">
+                            {formatCategoryLabel(job.category)}
+                          </span>
+                          <span className="text-xs text-[#4F5A55]">
+                            {formatExperience(job.minimum_experience_months)}
+                          </span>
+                        </div>
+                        <h2 className="mt-0.5 text-lg font-bold text-[#14352B] group-hover:underline group-hover:underline-offset-4 sm:text-xl">
                           {job.title}
                         </h2>
-                        <p className="mt-1 text-sm font-medium text-[#1B2421]">
+                        <p className="mt-0.5 text-sm font-medium text-[#1B2421]">
                           {job.employer_business_name}
                           <span className="mx-2 text-[#9AA098]" aria-hidden="true">
                             ·
@@ -477,19 +482,15 @@ export function WorkerJobsPage() {
                           </span>
                         </p>
 
-                        <p className="mt-3 text-sm text-[#4F5A55]">
-                          {formatExperience(job.minimum_experience_months)}
-                        </p>
-
                         {job.required_skills.length > 0 && (
                           <ul
                             aria-label="Required skills"
-                            className="mt-3 flex flex-wrap gap-2"
+                            className="mt-2 flex flex-wrap gap-1.5"
                           >
                             {job.required_skills.map((skill) => (
                               <li
                                 key={skill}
-                                className="rounded-sm border border-[#D8D2C6] bg-[#EFEAE1]/60 px-2.5 py-0.5 text-xs font-medium capitalize text-[#1B2421]"
+                                className="rounded-sm border border-[#D8D2C6] bg-[#EFEAE1]/60 px-2 py-0.5 text-xs font-medium capitalize text-[#1B2421]"
                               >
                                 {skill}
                               </li>
@@ -498,21 +499,28 @@ export function WorkerJobsPage() {
                         )}
                       </div>
 
-                      <div className="flex flex-col justify-between gap-1.5 md:items-end md:text-right">
-                        <p className="text-2xl font-bold tabular-nums text-[#14352B]">
+                      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 md:flex-col md:items-end md:gap-0.5 md:text-right">
+                        <p className="text-xl font-bold tabular-nums text-[#14352B]">
                           {formatCurrencyINR(job.wage_per_shift)}
+                          <span className="ml-1 text-xs font-normal text-[#4F5A55]">
+                            / shift
+                          </span>
                         </p>
-                        <p className="text-xs font-medium text-[#4F5A55]">per shift</p>
-
-                        <p className="mt-2 text-sm font-medium text-[#1B2421]">
+                        <p className="text-xs font-medium text-[#1B2421]">
                           {formatShiftDateIST(job.shift_start)}
                         </p>
-                        <p className="text-sm text-[#4F5A55]">
+                        <p className="text-xs text-[#4F5A55]">
                           {formatShiftTimeRangeIST(job.shift_start, job.shift_end)}
                         </p>
-                        <p className="mt-1.5 text-sm font-semibold text-[#14352B]">
+                        <p className="text-xs font-semibold text-[#14352B]">
                           {formatVacancies(job.vacancies)}
                         </p>
+                      </div>
+
+                      <div className="md:col-span-2 lg:col-span-1 lg:flex lg:justify-end">
+                        <span className="inline-flex min-h-10 items-center justify-center rounded-sm border border-[#14352B] px-4 text-xs font-semibold text-[#14352B] transition-colors group-hover:bg-[#14352B] group-hover:text-[#F7F4EE]">
+                          View details
+                        </span>
                       </div>
                     </Link>
                   </li>

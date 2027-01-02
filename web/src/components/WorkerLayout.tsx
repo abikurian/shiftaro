@@ -48,6 +48,9 @@ export function WorkerLayout({ children }: WorkerLayoutProps) {
             <NavLink to="/worker/jobs" className={navLinkClass}>
               Open shifts
             </NavLink>
+            <NavLink to="/worker/profile" className={navLinkClass}>
+              Profile
+            </NavLink>
             <NavLink to="/account" className={navLinkClass}>
               Account
             </NavLink>
@@ -99,6 +102,13 @@ export function WorkerLayout({ children }: WorkerLayoutProps) {
                 className="flex min-h-11 items-center text-sm font-medium text-[#14352B]"
               >
                 Open shifts
+              </NavLink>
+              <NavLink
+                to="/worker/profile"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-11 items-center text-sm font-medium text-[#14352B]"
+              >
+                Profile
               </NavLink>
               <NavLink
                 to="/account"
