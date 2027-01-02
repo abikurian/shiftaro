@@ -1,5 +1,6 @@
 import { ApiError, type BackendUser, type PublicUserRole } from '../types/auth'
 import type { WorkerJob, WorkerJobFilters, WorkerJobPage } from '../types/job'
+import type { WorkerProfile, WorkerProfilePayload } from '../types/profile'
 
 const API_BASE = '/api'
 
@@ -90,4 +91,20 @@ export function fetchWorkerJobDetail(
     idToken,
     { method: 'GET' },
   )
+}
+
+export function fetchWorkerProfile(idToken: string): Promise<WorkerProfile> {
+  return request<WorkerProfile>('/workers/me/profile', idToken, {
+    method: 'GET',
+  })
+}
+
+export function saveWorkerProfile(
+  idToken: string,
+  payload: WorkerProfilePayload,
+): Promise<WorkerProfile> {
+  return request<WorkerProfile>('/workers/me/profile', idToken, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
 }

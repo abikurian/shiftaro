@@ -15,6 +15,7 @@ import { RegisterPage } from './pages/RegisterPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import { WorkerJobDetailPage } from './pages/WorkerJobDetailPage'
 import { WorkerJobsPage } from './pages/WorkerJobsPage'
+import { WorkerProfilePage } from './pages/WorkerProfilePage'
 
 export function App() {
   return (
@@ -61,6 +62,14 @@ export function App() {
             element={
               <RequireRole allowedRoles={['worker']}>
                 <WorkerJobDetailPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/worker/profile"
+            element={
+              <RequireRole allowedRoles={['worker']}>
+                <WorkerProfilePage />
               </RequireRole>
             }
           />
