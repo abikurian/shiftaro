@@ -5,6 +5,7 @@ import { AuthLayout } from '../components/AuthLayout'
 import { useRolePreference } from '../hooks/useRolePreference'
 import { useAuth } from '../hooks/useAuth'
 import { getAuthErrorMessage } from '../services/firebaseAuth'
+import { getDefaultAuthenticatedRoute } from '../utils/routes'
 
 export function LoginPage() {
   const { role, query } = useRolePreference()
@@ -18,7 +19,9 @@ export function LoginPage() {
   if (!loading && firebaseUser) {
     if (!firebaseUser.emailVerified) return <Navigate to={'/verify-email' + query} replace />
     if (needsOnboarding) return <Navigate to={'/onboard' + query} replace />
-    if (backendUser || accountError) return <Navigate to="/account" replace />
+    if (backendUser || accountError) {
+      return <Navigate to={getDefaultAuthenticatedRoute(backendUser?.role)} replace />
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import {
   RequireAccount,
   RequireFirebaseUser,
+  RequireRole,
   RequireVerified,
 } from './components/ProtectedRoute'
 import { PublicEntryRoute } from './components/PublicEntryRoute'
@@ -12,6 +13,8 @@ import { LoginPage } from './pages/LoginPage'
 import { OnboardPage } from './pages/OnboardPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
+import { WorkerJobDetailPage } from './pages/WorkerJobDetailPage'
+import { WorkerJobsPage } from './pages/WorkerJobsPage'
 
 export function App() {
   return (
@@ -43,6 +46,22 @@ export function App() {
               <RequireAccount>
                 <AccountPage />
               </RequireAccount>
+            }
+          />
+          <Route
+            path="/worker/jobs"
+            element={
+              <RequireRole allowedRoles={['worker']}>
+                <WorkerJobsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/worker/jobs/:jobId"
+            element={
+              <RequireRole allowedRoles={['worker']}>
+                <WorkerJobDetailPage />
+              </RequireRole>
             }
           />
           <Route path="/" element={<PublicEntryRoute />} />

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Alert } from '../components/Alert'
 import { AuthLayout } from '../components/AuthLayout'
 import { useAuth } from '../hooks/useAuth'
@@ -76,6 +77,15 @@ export function AccountPage() {
         )}
 
         <div className="space-y-3">
+          {backendUser?.role === 'worker' && (
+            <Link
+              to="/worker/jobs"
+              className="flex min-h-12 w-full items-center justify-center rounded-sm bg-[#14352B] px-4 text-sm font-medium text-[#F7F4EE] transition-colors hover:bg-[#0E2720]"
+            >
+              Browse open shifts
+            </Link>
+          )}
+
           <button
             type="button"
             onClick={handleRefresh}
@@ -89,7 +99,11 @@ export function AccountPage() {
             type="button"
             onClick={handleLogout}
             disabled={signingOut}
-            className="min-h-12 w-full rounded-sm bg-[#14352B] px-4 text-sm font-medium text-[#F7F4EE] transition-colors hover:bg-[#0E2720] disabled:cursor-not-allowed disabled:opacity-50"
+            className={`min-h-12 w-full rounded-sm px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              backendUser?.role === 'worker'
+                ? 'border border-[#C7CDC5] bg-transparent text-[#14352B] hover:border-[#14352B]'
+                : 'bg-[#14352B] text-[#F7F4EE] hover:bg-[#0E2720]'
+            }`}
           >
             {signingOut ? 'Signing out...' : 'Sign out'}
           </button>
