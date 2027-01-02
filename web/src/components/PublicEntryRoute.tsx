@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { LandingPage } from '../pages/LandingPage'
+import { getDefaultAuthenticatedRoute } from '../utils/routes'
 
 export function PublicEntryRoute() {
   const {
@@ -35,7 +36,7 @@ export function PublicEntryRoute() {
   }
 
   if (backendUser || accountError) {
-    return <Navigate to="/account" replace />
+    return <Navigate to={getDefaultAuthenticatedRoute(backendUser?.role)} replace />
   }
 
   return <LandingPage />

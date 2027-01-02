@@ -1,4 +1,5 @@
 import { ApiError, type BackendUser, type PublicUserRole } from '../types/auth'
+import type { WorkerJob, WorkerJobFilters, WorkerJobPage } from '../types/job'
 
 const API_BASE = '/api'
 
@@ -56,4 +57,37 @@ export function onboardBackendUser(
     method: 'POST',
     body: JSON.stringify({ role }),
   })
+}
+
+export function fetchWorkerJobs(
+  idToken: string,
+  filters: WorkerJobFilters = {},
+): Promise<WorkerJobPage> {
+  const params = new URLSearchParams()
+  if (filters.search?.trim()) params.set('search', filters.search.trim())
+  if (filters.category) params.set('category', filters.category)
+  if (filters.district?.trim()) params.set('district', filters.district.trim())
+  if (filters.locality?.trim()) params.set('locality', filters.locality.trim())
+  if (filters.min_wage?.trim()) params.set('min_wage', filters.min_wage.trim())
+  if (filters.max_wage?.trim()) params.set('max_wage', filters.max_wage.trim())
+  if (filters.shift_date?.trim()) params.set('shift_date', filters.shift_date.trim())
+  if (filters.sort) params.set('sort', filters.sort)
+  if (filters.page) params.set('page', String(filters.page))
+  if (filters.page_size) params.set('page_size', String(filters.page_size))
+
+  const qs = params.toString()
+  return request<WorkerJobPage>(`/workers/jobs${qs ? `?${qs}` : ''}`, idToken, {
+    method: 'GET',
+  })
+}
+
+export function fetchWorkerJobDetail(
+  idToken: string,
+  jobId: string,
+): Promise<WorkerJob> {
+  return request<WorkerJob>(
+    `/workers/jobs/${encodeURIComponent(jobId)}`,
+    idToken,
+    { method: 'GET' },
+  )
 }
